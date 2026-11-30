@@ -12,7 +12,7 @@ Flickable {
     readonly property real textWidth: DeviceSpecs.hasRoundScreen ? Dims.l(70) : Dims.l(88)
 
     contentHeight: column.height
-    boundsBehavior: Flickable.StopAtBounds
+    boundsBehavior: Flickable.DragOverBounds
 
     function kindText() {
         switch (file.kind) {
@@ -76,19 +76,13 @@ Flickable {
         return Style.problem(file.kind)
     }
 
-    Bezel {
-        onTurned: (steps) => {
-            scroll.to = Math.max(0, Math.min(Math.max(0, view.contentHeight - view.height),
-                                             view.contentY + steps * Dims.l(17)))
-            scroll.restart()
-        }
+    BezelScroll {
+        id: scroll
+        flickable: view
     }
 
-    NumberAnimation {
-        id: scroll
-        target: view
-        property: "contentY"
-        duration: 110
+    PointHandler {
+        onActiveChanged: if (active) scroll.stop()
     }
 
     Column {

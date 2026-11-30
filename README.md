@@ -14,7 +14,7 @@ A file browser for [AsteroidOS](https://asteroidos.org), made for a round screen
 
 ## Use
 
-The bezel goes through a folder row by row, faster when it is turned quickly. In a text and a picture it zooms; two fingers do, too. A double tap shows all of a picture. A swipe from the left edge goes back. Hold a file for what can be done with it. Tap the title of a folder to sort it, to make a folder or to put there what is to be copied or moved.
+The bezel scrolls, faster when it is turned quickly; in a picture it zooms. Two fingers zoom a text and a picture. A double tap shows all of a picture. A swipe from the left edge goes back. Hold a file for what can be done with it. Tap the title of a folder to sort it, to make a folder or to put there what is to be copied or moved.
 
 ## Install
 

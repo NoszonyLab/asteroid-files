@@ -20,6 +20,7 @@ set(FILES_QML
 	main.qml
 	AskPage.qml
 	Bezel.qml
+	BezelScroll.qml
 	DetailsView.qml
 	Fact.qml
 	FilePage.qml
@@ -30,10 +31,10 @@ set(FILES_QML
 	PictureView.qml
 	PlacesPage.qml
 	Rim.qml
+	RowItem.qml
+	Rows.qml
 	Style.qml
 	TextView.qml
-	Wheel.qml
-	WheelRow.qml
 	Words.qml
 	Work.qml
 )

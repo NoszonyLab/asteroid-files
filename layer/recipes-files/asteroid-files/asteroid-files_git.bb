@@ -13,7 +13,7 @@ SUMMARY = "File browser for AsteroidOS"
 
 DEPENDS += "qtbase qtdeclarative zlib"
 # What reads the pictures, and draws the mark at the rim
-RDEPENDS:${PN} += "qtbase-plugins qtimageformats-plugins libqt6svg-plugins qtdeclarative-qmlplugins"
+RDEPENDS:${PN} += "qtbase-plugins qtimageformats-plugins qtsvg-plugins qtdeclarative-qmlplugins"
 
 OECMAKE_SOURCEPATH = "${S}/app"
 

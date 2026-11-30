@@ -42,20 +42,23 @@ Item {
         return text
     }
 
-    Wheel {
-        id: wheel
-        objectName: "wheel"
+    Rows {
+        id: rows
 
         property string kept
         property int keptRow: 0
+        property real keptOffset: 0
+        property bool keptTop: true
 
         visible: directory.state === "ready" && count > 0
         title: directory.title
         subtitle: page.countText()
         model: directory
+        optionsIcon: "ios-options"
         onTitleClicked: page.menu()
+        onOptionsClicked: page.menu()
 
-        delegate: WheelRow {
+        delegate: RowItem {
             title: model.name
             detail: model.detail
             icon: Style.icon(model.symbol)
@@ -66,30 +69,31 @@ Item {
             onHeld: page.app.openFileMenu(model.handle, model.name)
         }
 
-        footer: Item {
-            width: wheel.width
-            height: Dims.l(20)
-
-            IconButton {
-                anchors.centerIn: parent
-                width: Dims.l(14)
-                iconName: "ios-options"
-                iconColor: Style.quiet
-                onClicked: page.menu()
-            }
-        }
-
-        // The same row in the middle when the folder was read again
+        // The same row in the same place when the folder was read again
         Connections {
             target: directory
             function onModelAboutToBeReset() {
-                wheel.kept = directory.handleAt(wheel.currentIndex)
-                wheel.keptRow = wheel.currentIndex
+                const row = rows.indexAt(rows.width / 2, rows.contentY + rows.height / 2)
+                const last = row >= 0 ? row : rows.count - 1
+                rows.keptTop = rows.count === 0 || rows.atYBeginning
+                rows.kept = directory.handleAt(last)
+                rows.keptRow = last
+                rows.keptOffset = rows.contentY - last * rows.rowHeight
             }
             function onModelReset() {
-                const row = wheel.kept !== "" ? directory.rowOf(wheel.kept) : -1
-                Qt.callLater(wheel.show, row >= 0 ? row : Math.min(wheel.keptRow, wheel.count - 1))
+                Qt.callLater(rows.restore)
             }
+        }
+
+        function restore() {
+            forceLayout()
+            let to = originY
+            if (!keptTop && count > 0) {
+                const row = directory.rowOf(kept)
+                // Rows are all of the same height, the first one is at 0.
+                to = (row >= 0 ? row : Math.min(keptRow, count - 1)) * rowHeight + keptOffset
+            }
+            contentY = Math.max(originY, Math.min(to, originY + Math.max(0, contentHeight - height)))
         }
     }
 
@@ -97,7 +101,7 @@ Item {
         anchors.centerIn: parent
         width: Dims.l(72)
         spacing: Dims.l(3)
-        visible: !wheel.visible
+        visible: !rows.visible
 
         Words {
             width: parent.width

@@ -2,7 +2,7 @@ import QtQuick
 import org.asteroid.controls
 import org.asteroid.files
 
-Wheel {
+Rows {
     id: page
 
     property var directory
@@ -52,7 +52,7 @@ Wheel {
         return qsTrId("id-new-folder")
     }
 
-    delegate: WheelRow {
+    delegate: RowItem {
         title: page.nameOf(modelData)
         detail: modelData === "put" || modelData === "drop" ? Actions.heldName : ""
         icon: ({"put": "ios-clipboard", "drop": "ios-close", "name": "ios-list", "newest": "ios-clock",

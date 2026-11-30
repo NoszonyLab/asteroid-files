@@ -7,4 +7,4 @@ Maintainer: NoszonyLab <https://github.com/NoszonyLab>
 License: GPL-3.0-or-later
 Architecture: armv7vehf-neon
 Homepage: https://github.com/NoszonyLab/asteroid-files
-Depends: libasteroidapp6-2 (>= 2.0+65+git0+c1905485d4), libc6 (>= 2.42), libgcc1, qtsvg-plugins, libstdc++6, libz1, qtbase (>= 6.11.3), qtbase-plugins, qtdeclarative (>= 6.11.3), qtdeclarative-qmlplugins, qtimageformats-plugins
+Depends: libasteroidapp6-2 (>= 2.0+65+git0+c1905485d4), libc6 (>= 2.42), libgcc1, qtsvg-plugins | libqt6svg-plugins, libstdc++6, libz1, qtbase (>= 6.11.3), qtbase-plugins, qtdeclarative (>= 6.11.3), qtdeclarative-qmlplugins, qtimageformats-plugins

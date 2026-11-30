@@ -12,6 +12,16 @@ Item {
 
     signal details()
 
+    // The row in the middle stays there.
+    function zoomTo(value) {
+        const row = lines.indexAt(lines.width / 2, lines.contentY + lines.height / 2)
+        size = Math.max(3.2, Math.min(14, value))
+        if (row >= 0) {
+            lines.forceLayout()
+            lines.positionViewAtIndex(row, ListView.Center)
+        }
+    }
+
     TextModel { id: content }
 
     Words {
@@ -31,12 +41,15 @@ Item {
         model: content
         visible: content.state === "ready"
         cacheBuffer: height
-        boundsBehavior: Flickable.StopAtBounds
-        maximumFlickVelocity: 6000
+        boundsBehavior: Flickable.DragOverBounds
 
         readonly property real side: DeviceSpecs.hasRoundScreen ? Dims.l(14) : Dims.l(5)
 
-        onContentYChanged: Qt.callLater(look)
+        onContentYChanged: {
+            Qt.callLater(look)
+            if (scroll.running)
+                rimTimer.restart()
+        }
         onCountChanged: Qt.callLater(look)
 
         // What comes next is read before one gets there.
@@ -122,16 +135,13 @@ Item {
 
         onMovementEnded: rimTimer.restart()
 
-        // In the list, which would scroll otherwise
-        Bezel {
-            onTurned: (steps) => {
-                const row = lines.indexAt(lines.width / 2, lines.contentY + lines.height / 2)
-                view.size = Math.max(3.2, Math.min(14, view.size * Math.pow(1.12, steps)))
-                if (row >= 0) {
-                    lines.forceLayout()
-                    lines.positionViewAtIndex(row, ListView.Center)
-                }
-            }
+        BezelScroll {
+            id: scroll
+            flickable: lines
+        }
+
+        PointHandler {
+            onActiveChanged: if (active) scroll.stop()
         }
     }
 
@@ -139,7 +149,7 @@ Item {
         target: null
         property real before: 1
         onActiveChanged: if (active) before = view.size
-        onActiveScaleChanged: if (active) view.size = Math.max(3.2, Math.min(14, before * activeScale))
+        onActiveScaleChanged: if (active) view.zoomTo(before * activeScale)
     }
 
     Timer {
@@ -149,6 +159,6 @@ Item {
 
     Rim {
         id: rim
-        shown: lines.visible && (lines.moving || rimTimer.running)
+        shown: lines.visible && (lines.moving || scroll.running || rimTimer.running)
     }
 }

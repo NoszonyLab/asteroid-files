@@ -3,7 +3,7 @@ import org.asteroid.controls
 import org.asteroid.files
 
 // What can be done with a file or a folder
-Wheel {
+Rows {
     id: page
 
     property string handle
@@ -43,7 +43,7 @@ Wheel {
         return qsTrId("id-delete")
     }
 
-    delegate: WheelRow {
+    delegate: RowItem {
         title: page.nameOf(modelData)
         //% "then tap a folder's title"
         detail: modelData === "copy" || modelData === "move" ? qsTrId("id-then") : ""

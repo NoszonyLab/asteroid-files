@@ -2,7 +2,7 @@ import QtQuick
 import org.asteroid.controls
 import org.asteroid.utils
 
-// A row of a Wheel
+// A row of Rows
 Item {
     id: row
 
@@ -13,24 +13,25 @@ Item {
     property color titleColor: Style.ink
     property bool dim
     property string mark // an icon at the end
-    readonly property Item wheel: ListView.view
+    readonly property Item list: ListView.view
 
     signal clicked()
     signal held()
 
-    width: wheel ? wheel.width : 0
-    height: wheel ? wheel.rowHeight : 0
+    width: list ? list.width : 0
+    height: list ? list.rowHeight : 0
 
-    readonly property real away: wheel ? Math.abs(y + height / 2 - wheel.contentY - wheel.height / 2) : 0
+    // A little with the edge of the screen, as far as a name still has room
     readonly property real inset: {
-        if (!wheel || !DeviceSpecs.hasRoundScreen)
+        if (!list || !DeviceSpecs.hasRoundScreen)
             return Dims.l(6)
-        const radius = wheel.width / 2
-        const edge = Math.min(radius * 0.96, away + height * 0.3)
-        return radius - Math.sqrt(radius * radius - edge * edge) + Dims.l(5)
+        const radius = list.width / 2
+        const away = Math.abs(y + height / 2 - list.contentY - list.height / 2)
+        const edge = Math.min(radius, away + height * 0.25)
+        return Math.min(Dims.l(20), radius - Math.sqrt(radius * radius - edge * edge) + Dims.l(5.5))
     }
 
-    opacity: (press.pressed ? 0.6 : 1) * (dim ? 0.6 : 1) * (wheel ? Math.max(0, 1 - Math.pow(2.1 * away / wheel.height, 3)) : 1)
+    opacity: (press.pressed ? 0.6 : 1) * (dim ? 0.6 : 1)
 
     Icon {
         id: symbol
@@ -80,8 +81,20 @@ Item {
 
     MouseArea {
         id: press
+
+        // A row that has moved away under the finger is not the one that is meant.
+        property real pressedAt: 0
+        readonly property bool moved: !row.list || Math.abs(row.list.contentY - pressedAt) > row.height / 4
+
         anchors.fill: parent
-        onClicked: row.clicked()
-        onPressAndHold: row.held()
+        onPressed: (mouse) => {
+            if (!row.list)
+                return
+            mouse.accepted = !row.list.rolling
+            row.list.halt()
+            pressedAt = row.list.contentY
+        }
+        onClicked: if (!moved) row.clicked()
+        onPressAndHold: if (!moved) row.held()
     }
 }
