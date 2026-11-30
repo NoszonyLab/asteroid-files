@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Categories=Applications;
+Exec=asteroid-files
+Icon=ios-folder-open
+X-Asteroid-Center-Color=#B98A2E
+X-Asteroid-Outer-Color=#1A1206
