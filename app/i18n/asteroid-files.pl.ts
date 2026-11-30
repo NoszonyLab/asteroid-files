@@ -87,10 +87,6 @@
         <source>First bytes</source>
         <translation>Pierwsze bajty</translation>
     </message>
-    <message id="id-show">
-        <source>Show</source>
-        <translation>Widok</translation>
-    </message>
     <message id="id-by-name">
         <source>By name</source>
         <translation>Według nazwy</translation>
@@ -132,7 +128,7 @@
         </translation>
     </message>
     <message id="id-reading">
-        <source></source>
+        <source>Reading</source>
         <translation>Wczytywanie</translation>
     </message>
     <message id="id-still">
@@ -230,6 +226,146 @@
     <message id="id-end">
         <source>End</source>
         <translation>Koniec</translation>
+    </message>
+    <message id="id-bad-name">
+        <source>That cannot be a name.</source>
+        <translation>To nie może być nazwa.</translation>
+    </message>
+    <message id="id-cancelled">
+        <source>Stopped</source>
+        <translation>Zatrzymane</translation>
+    </message>
+    <message id="id-copy">
+        <source>Copy</source>
+        <translation>Kopiuj</translation>
+    </message>
+    <message id="id-copy-here">
+        <source>Copy here</source>
+        <translation>Skopiuj tutaj</translation>
+    </message>
+    <message id="id-counting">
+        <source>Counting</source>
+        <translation>Liczenie</translation>
+    </message>
+    <message id="id-delete">
+        <source>Delete</source>
+        <translation>Usuń</translation>
+    </message>
+    <message id="id-delete-all">
+        <source>This deletes %1 for good.</source>
+        <translation>To usunie na dobre: %1.</translation>
+    </message>
+    <message id="id-delete-file">
+        <source>Delete it for good?</source>
+        <translation>Usunąć na dobre?</translation>
+    </message>
+    <message id="id-delete-folder">
+        <source>Delete the folder and all that is in it?</source>
+        <translation>Usunąć folder i wszystko, co w nim jest?</translation>
+    </message>
+    <message id="id-delete-link">
+        <source>Delete the link? What it leads to stays.</source>
+        <translation>Usunąć link? To, do czego prowadzi, zostanie.</translation>
+    </message>
+    <message id="id-details">
+        <source>Details</source>
+        <translation>Szczegóły</translation>
+    </message>
+    <message id="id-done" numerus="yes">
+        <source>%n done</source>
+        <translation>
+            <numerusform>%n gotowy</numerusform>
+            <numerusform>%n gotowe</numerusform>
+            <numerusform>%n gotowych</numerusform>
+        </translation>
+    </message>
+    <message id="id-drop">
+        <source>Forget it</source>
+        <translation>Porzuć</translation>
+    </message>
+    <message id="id-exists">
+        <source>There is something with that name.</source>
+        <translation>Jest już coś o tej nazwie.</translation>
+    </message>
+    <message id="id-failed">
+        <source>It did not work.</source>
+        <translation>Nie udało się.</translation>
+    </message>
+    <message id="id-files" numerus="yes">
+        <source>%n file(s)</source>
+        <translation>
+            <numerusform>%n plik</numerusform>
+            <numerusform>%n pliki</numerusform>
+            <numerusform>%n plików</numerusform>
+        </translation>
+    </message>
+    <message id="id-folders" numerus="yes">
+        <source>%n folder(s)</source>
+        <translation>
+            <numerusform>%n folder</numerusform>
+            <numerusform>%n foldery</numerusform>
+            <numerusform>%n folderów</numerusform>
+        </translation>
+    </message>
+    <message id="id-full">
+        <source>There is not enough space.</source>
+        <translation>Brakuje miejsca.</translation>
+    </message>
+    <message id="id-has-special">
+        <source>There is something in it that is no file.</source>
+        <translation>Jest w nim coś, co nie jest plikiem.</translation>
+    </message>
+    <message id="id-inside">
+        <source>A folder cannot go into itself.</source>
+        <translation>Folder nie zmieści się sam w sobie.</translation>
+    </message>
+    <message id="id-many">
+        <source>There is too much in it for the watch.</source>
+        <translation>Jest w nim za dużo jak na zegarek.</translation>
+    </message>
+    <message id="id-meanwhile">
+        <source>It has changed in the meantime. Look again.</source>
+        <translation>W międzyczasie coś się zmieniło. Sprawdź jeszcze raz.</translation>
+    </message>
+    <message id="id-mount">
+        <source>Another file system is mounted in it.</source>
+        <translation>Jest w nim zamontowany inny system plików.</translation>
+    </message>
+    <message id="id-move">
+        <source>Move</source>
+        <translation>Przenieś</translation>
+    </message>
+    <message id="id-move-here">
+        <source>Move here</source>
+        <translation>Przenieś tutaj</translation>
+    </message>
+    <message id="id-name">
+        <source>Name</source>
+        <translation>Nazwa</translation>
+    </message>
+    <message id="id-new-folder">
+        <source>New folder</source>
+        <translation>Nowy folder</translation>
+    </message>
+    <message id="id-not-allowed">
+        <source>You may not do that here.</source>
+        <translation>Nie masz tu do tego prawa.</translation>
+    </message>
+    <message id="id-place">
+        <source>Only files in the home, /tmp, /cache and on cards are changed.</source>
+        <translation>Zmieniać można tylko pliki w katalogu domowym, /tmp, /cache i na kartach.</translation>
+    </message>
+    <message id="id-rename">
+        <source>Rename</source>
+        <translation>Zmień nazwę</translation>
+    </message>
+    <message id="id-then">
+        <source>then tap a folder&apos;s title</source>
+        <translation>potem dotknij tytułu folderu</translation>
+    </message>
+    <message id="id-refers">
+        <source>The picture needs other files, which are not opened.</source>
+        <translation>Obraz potrzebuje innych plików, a te nie są otwierane.</translation>
     </message>
 </context>
 </TS>

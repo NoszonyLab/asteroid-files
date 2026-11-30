@@ -20,6 +20,10 @@ Item {
         active: page.inFront
     }
 
+    function refresh() {
+        directory.refresh()
+    }
+
     function menu() {
         app.openFolderMenu(directory)
     }
@@ -59,7 +63,7 @@ Item {
             dim: model.hidden
             mark: model.link && model.symbol !== "link" ? "ios-link" : ""
             onClicked: page.app.open(model.handle, model.folder)
-            onHeld: page.app.openDetails(model.handle)
+            onHeld: page.app.openFileMenu(model.handle, model.name)
         }
 
         footer: Item {
@@ -109,8 +113,10 @@ Item {
             color: Style.quiet
             text: {
                 if (directory.state === "reading") {
+                    if (directory.progress > 500)
+                        return qsTrId("id-items", directory.progress)
                     //% "Reading"
-                    return directory.progress > 500 ? qsTrId("id-items", directory.progress) : qsTrId("id-reading")
+                    return qsTrId("id-reading")
                 }
                 if (directory.state === "ready")
                     return directory.hiddenCount > 0 ? qsTrId("id-hidden", directory.hiddenCount) : qsTrId("id-empty")

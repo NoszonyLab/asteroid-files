@@ -26,8 +26,8 @@ static int problems = 0;
 
 static void message(QtMsgType type, const QMessageLogContext &, const QString &text)
 {
-    // The gestures of the watch need Wayland.
-    if (text.contains("wl_display"))
+    // The gestures of the watch need Wayland; the other is Qt's own keyboard.
+    if (text.contains("wl_display") || text.contains("PopupList"))
         return;
     fprintf(stderr, "%s\n", qPrintable(text));
     if (type != QtDebugMsg && type != QtInfoMsg)
@@ -153,6 +153,12 @@ public:
             QTest::qWait(wait);
         }
         QTest::qWait(250);
+    }
+
+    void tap(double x, double y)
+    {
+        QTest::mouseClick(m_view, Qt::LeftButton, Qt::NoModifier, QPoint(int(x * m_size), int(y * m_size)));
+        QTest::qWait(150);
     }
 
     void click(double x, double y)
@@ -326,6 +332,47 @@ int main(int argc, char **argv)
         walk.shot("24-package-turned");
         walk.back();
     }
+    walk.open("", true);
+    QMetaObject::invokeMethod(walk.app(), "openFileMenu", Q_ARG(QVariant, walk.handle("notes.md")), Q_ARG(QVariant, QStringLiteral("notes.md")));
+    QTest::qWait(900);
+    walk.shot("25-file-menu");
+    walk.turn(4);
+    walk.click(0.5, 0.5); // delete
+    walk.shot("26-ask-file");
+    walk.back();
+    walk.back();
+    const QString longName = QStringLiteral("Recording of the meeting with everybody on the first of november, second part.txt");
+    QMetaObject::invokeMethod(walk.app(), "openAsk", Q_ARG(QVariant, walk.handle("notes.md")), Q_ARG(QVariant, longName));
+    QTest::qWait(900);
+    walk.shot("26b-ask-long");
+    walk.back();
+    const auto askFolder = [&walk] {
+        QMetaObject::invokeMethod(walk.app(), "openFileMenu", Q_ARG(QVariant, walk.handle("Pictures")), Q_ARG(QVariant, QStringLiteral("Pictures")));
+        QTest::qWait(900);
+        walk.turn(4);
+        walk.click(0.5, 0.5);
+    };
+    askFolder();
+    walk.shot("27-ask-folder");
+    walk.tap(0.635, 0.805);
+    walk.expect(QFile::exists(QString::fromUtf8(s_base + "/Pictures")), "a folder is asked about twice");
+    walk.tap(0.635, 0.805);
+    walk.expect(QFile::exists(QString::fromUtf8(s_base + "/Pictures")), "a double tap is no answer");
+    QTest::qWait(1100);
+    walk.shot("28-ask-again");
+    walk.click(0.635, 0.805);
+    walk.expect(!QFile::exists(QString::fromUtf8(s_base + "/Pictures")), "the second answer deletes it");
+    walk.expect(walk.front()->property("handle").toString() == walk.handle(""), "back in the folder");
+    QMetaObject::invokeMethod(walk.app(), "openName", Q_ARG(QVariant, walk.handle("")), Q_ARG(QVariant, true));
+    QTest::qWait(900);
+    walk.shot("29-new-folder");
+    walk.back();
+    auto *work = walk.app()->findChild<QQuickItem *>("work");
+    work->setProperty("problem", "full");
+    QTest::qWait(400);
+    walk.shot("30-problem");
+    walk.click(0.5, 0.5);
+    walk.expect(work->property("problem").toString().isEmpty(), "a tap takes the message away");
     Jobs::shutdown();
     return problems ? 1 : 0;
 }

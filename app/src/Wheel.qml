@@ -40,7 +40,8 @@ ListView {
             maximumLineCount: 2
             font.pixelSize: Dims.l(8)
             lineHeight: 0.9
-            text: wheel.title
+            elide: Text.ElideRight
+            text: Style.shorten(wheel.title, 28)
         }
 
         Words {

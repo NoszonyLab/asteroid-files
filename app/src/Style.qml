@@ -24,6 +24,15 @@ QtObject {
         return colors[symbol] || quiet
     }
 
+    // The start and the end of a name, for where it has more than one line
+    function shorten(name, most) {
+        const letters = Array.from(name)
+        if (letters.length <= most)
+            return name
+        const end = Math.floor(most / 3)
+        return letters.slice(0, most - end - 1).join("") + "…" + letters.slice(-end).join("")
+    }
+
     function icon(symbol) {
         return icons[symbol] || "ios-document"
     }
@@ -61,6 +70,9 @@ QtObject {
         case "large":
             //% "The picture is too large for the watch."
             return qsTrId("id-large")
+        case "refers":
+            //% "The picture needs other files, which are not opened."
+            return qsTrId("id-refers")
         case "slow":
             //% "The picture took too long."
             return qsTrId("id-slow")
@@ -73,5 +85,51 @@ QtObject {
         }
         //% "It cannot be read."
         return qsTrId("id-unreadable")
+    }
+
+    // Why something could not be done
+    function failure(word) {
+        switch (word) {
+        case "gone":
+            return problem("gone")
+        case "busy":
+            return problem("busy")
+        case "denied":
+            //% "You may not do that here."
+            return qsTrId("id-not-allowed")
+        case "place":
+            //% "Only files in the home, /tmp, /cache and on cards are changed."
+            return qsTrId("id-place")
+        case "exists":
+            //% "There is something with that name."
+            return qsTrId("id-exists")
+        case "name":
+            //% "That cannot be a name."
+            return qsTrId("id-bad-name")
+        case "full":
+            //% "There is not enough space."
+            return qsTrId("id-full")
+        case "changed":
+            //% "It has changed in the meantime. Look again."
+            return qsTrId("id-meanwhile")
+        case "mount":
+            //% "Another file system is mounted in it."
+            return qsTrId("id-mount")
+        case "deep":
+        case "many":
+            //% "There is too much in it for the watch."
+            return qsTrId("id-many")
+        case "inside":
+            //% "A folder cannot go into itself."
+            return qsTrId("id-inside")
+        case "special":
+            //% "There is something in it that is no file."
+            return qsTrId("id-has-special")
+        case "cancelled":
+            //% "Stopped"
+            return qsTrId("id-cancelled")
+        }
+        //% "It did not work."
+        return qsTrId("id-failed")
     }
 }

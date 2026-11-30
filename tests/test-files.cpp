@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+#include "actions.h"
+#include "changes.h"
 #include "directory.h"
 #include "filedetails.h"
 #include "frames.h"
@@ -20,6 +22,7 @@
 #include <fcntl.h>
 #include <sys/socket.h>
 #include <sys/un.h>
+#include <thread>
 #include <unistd.h>
 #include <zlib.h>
 
@@ -757,6 +760,27 @@ private slots:
         qInfo("%s", qPrintable(got));
     }
 
+    // QtSvg would open what a picture names.
+    void svgsOpenNothing()
+    {
+        const QByteArray pipe = path("svg-pipe");
+        QCOMPARE(mkfifo(pipe.constData(), 0600), 0);
+        const QByteArray start = "<svg xmlns='http://www.w3.org/2000/svg' xmlns:xlink='http://www.w3.org/1999/xlink' width='9' height='9'>";
+        for (const QByteArray &svg : {start + "<image xlink:href='" + pipe + "' width='9' height='9'/></svg>",
+                                      start + "<image href=' file://" + pipe + "' width='9' height='9'/></svg>",
+                                      start + "<g><IMAGE XLINK:HREF='" + pipe + "'/></g></svg>",
+                                      start + "<image xlink:href='data:image/svg+xml;base64,PHN2Zy8+'/></svg>",
+                                      "<?xml-stylesheet type='text/css' href='" + pipe + "'?>" + start + "</svg>",
+                                      "<!DOCTYPE svg [<!ENTITY x '" + pipe + "'>]>" + start + "<image xlink:href='&x;'/></svg>"}) {
+            QCOMPARE(svg + ' ' + stateOf(write("refers.svg", svg), "SVG").toUtf8(), svg + " refers");
+            // Nobody reads the pipe.
+            QCOMPARE(open(pipe.constData(), O_WRONLY | O_NONBLOCK | O_CLOEXEC), -1);
+        }
+        QCOMPARE(stateOf(write("inner.svg", start + "<defs><rect id='r' width='4' height='4'/></defs><use xlink:href='#r'/>"
+                                                    "<a xlink:href='http://example.org/'><rect width='1' height='1'/></a></svg>"), "SVG"),
+                 QStringLiteral("ready"));
+    }
+
     void damagedPictures()
     {
         QImage image(64, 48, QImage::Format_RGB32);
@@ -825,6 +849,309 @@ private slots:
             Picture picture;
             stateOf(path("p.png"), "PNG", &picture, i * 5);
         }
+    }
+
+    // Changes
+
+    QByteArray tree(const QByteArray &name)
+    {
+        const QByteArray p = path(name);
+        mkdir(p.constData(), 0755);
+        mkdir((p + "/sub").constData(), 0755);
+        mkdir((p + "/sub/empty").constData(), 0755);
+        write(name + "/one", "1");
+        write(name + "/sub/two\xff", "22");
+        symlink("/etc", (p + "/to-etc").constData());
+        symlink("..", (p + "/sub/up").constData());
+        return p;
+    }
+
+    bool exists(const QByteArray &p) const
+    {
+        struct stat st;
+        return lstat(p.constData(), &st) == 0;
+    }
+
+    QByteArray content(const QByteArray &p) const
+    {
+        const Path::Fd fd(open(p.constData(), O_RDONLY | O_CLOEXEC));
+        QByteArray out(100, 0);
+        const ssize_t n = fd.valid() ? ::read(fd.get(), out.data(), 100) : -1;
+        return n < 0 ? QByteArray("?") : out.left(n);
+    }
+
+    void onlyInPlaces()
+    {
+        qputenv("HOME", m_dir.path().toUtf8());
+        const QByteArray home = m_dir.path().toUtf8();
+        const QByteArray file = write("mine", "x");
+        QVERIFY(Changes::mayChange(file));
+        QVERIFY(Changes::mayAdd(home));
+        for (const char *p : {"/", "/etc", "/etc/passwd", "/usr/bin", "/proc/self/status", "/dev/null", "/tmp", "/home", "/var/tmp/x",
+                              "/tmp/..", "/tmp/.", "/tmp/"})
+            QVERIFY2(!Changes::mayChange(p), p);
+        QVERIFY(!Changes::mayChange(home));
+        QVERIFY(!Changes::mayAdd("/etc"));
+        QVERIFY(!Changes::mayAdd("/usr/share"));
+        // By a link into somewhere else
+        symlink("/etc", (home + "/system").constData());
+        QVERIFY(!Changes::mayChange(home + "/system/passwd"));
+        QVERIFY(Changes::mayChange(home + "/system")); // the link itself
+        Changes::Progress progress;
+        QCOMPARE(Changes::look(home + "/system/passwd", &progress).problem, QStringLiteral("place"));
+        QCOMPARE(Changes::rename(home + "/system/passwd", "x"), QStringLiteral("place"));
+        QCOMPARE(Changes::makeFolder(home + "/system", "x"), QStringLiteral("place"));
+        QByteArray made;
+        QCOMPARE(Changes::copy(file, home + "/system", &progress, &made), QStringLiteral("place"));
+        QCOMPARE(Changes::move(home + "/system/passwd", home, &progress, &made), QStringLiteral("place"));
+    }
+
+    void removes()
+    {
+        qputenv("HOME", m_dir.path().toUtf8());
+        Changes::Progress progress;
+        const QByteArray t = tree("tree");
+        Changes::Subject subject = Changes::look(t, &progress);
+        QCOMPARE(subject.problem, QString());
+        QCOMPARE(subject.files, 4); // two files, two links
+        QCOMPARE(subject.folders, 2);
+        QCOMPARE(subject.bytes, qint64(3));
+        // More than was asked about: nothing goes.
+        write("tree/sub/more", "x");
+        QCOMPARE(Changes::remove(t, subject, &progress), QStringLiteral("changed"));
+        QVERIFY(exists(t + "/one"));
+        subject = Changes::look(t, &progress);
+        QCOMPARE(Changes::remove(t, subject, &progress), QString());
+        QVERIFY(!exists(t));
+        QVERIFY(exists("/etc/passwd"));
+
+        // Another file in the place of one that was counted
+        const QByteArray swapped = tree("swapped");
+        subject = Changes::look(swapped, &progress);
+        QCOMPARE(::rename((swapped + "/one").constData(), path("one-kept").constData()), 0);
+        write("swapped/one", "new");
+        QCOMPARE(Changes::remove(swapped, subject, &progress), QStringLiteral("changed"));
+        QCOMPARE(content(swapped + "/one"), QByteArray("new"));
+
+        // Only the link
+        const QByteArray target = tree("target");
+        const QByteArray link = path("link-to-target");
+        symlink("target", link.constData());
+        subject = Changes::look(link, &progress);
+        QVERIFY(subject.link && !subject.folder);
+        QCOMPARE(subject.files, 1);
+        QCOMPARE(Changes::remove(link, subject, &progress), QString());
+        QVERIFY(!exists(link));
+        QVERIFY(exists(target + "/one"));
+
+        // Something else by now
+        const QByteArray file = write("other", "1");
+        subject = Changes::look(file, &progress);
+        rename(file.constData(), (file + ".kept").constData());
+        write("other", "2");
+        QCOMPARE(Changes::remove(file, subject, &progress), QStringLiteral("changed"));
+        QCOMPARE(content(file), QByteArray("2"));
+        unlink(file.constData());
+        mkdir(file.constData(), 0755);
+        QCOMPARE(Changes::remove(file, subject, &progress), QStringLiteral("changed"));
+        subject = Changes::look(target, &progress);
+        Changes::Progress cancelled;
+        cancelled.cancel = true;
+        QCOMPARE(Changes::remove(target, subject, &cancelled), QStringLiteral("cancelled"));
+        QVERIFY(exists(target + "/one"));
+
+        // Deeper than is gone into
+        QByteArray deep = path("deep");
+        const QByteArray top = deep;
+        for (int i = 0; i < 80; ++i) {
+            mkdir(deep.constData(), 0755);
+            deep += "/d";
+        }
+        QCOMPARE(Changes::look(top, &progress).problem, QStringLiteral("deep"));
+        if (geteuid() != 0) {
+            const QByteArray locked = tree("locked");
+            chmod((locked + "/sub").constData(), 0500);
+            subject = Changes::look(locked, &progress);
+            QCOMPARE(Changes::remove(locked, subject, &progress), QStringLiteral("denied"));
+            chmod((locked + "/sub").constData(), 0700);
+        }
+    }
+
+    void renames()
+    {
+        qputenv("HOME", m_dir.path().toUtf8());
+        const QByteArray a = write("ra", "a"), b = write("rb", "b");
+        QCOMPARE(Changes::rename(a, "rb"), QStringLiteral("exists"));
+        QCOMPARE(content(b), QByteArray("b"));
+        for (const QByteArray &bad : {QByteArray(""), QByteArray("."), QByteArray(".."), QByteArray("x/y"), QByteArray("x\ny"),
+                                      QByteArray(256, 'x')})
+            QCOMPARE(Changes::rename(a, bad), QStringLiteral("name"));
+        QCOMPARE(Changes::rename(a, "ż 1"), QString());
+        QCOMPARE(content(path("ż 1")), QByteArray("a"));
+        QCOMPARE(Changes::rename(a, "x"), QStringLiteral("gone"));
+        QCOMPARE(Changes::makeFolder(m_dir.path().toUtf8(), "rb"), QStringLiteral("exists"));
+        QCOMPARE(Changes::makeFolder(m_dir.path().toUtf8(), "made"), QString());
+        QVERIFY(exists(path("made")));
+    }
+
+    void copies()
+    {
+        qputenv("HOME", m_dir.path().toUtf8());
+        Changes::Progress progress;
+        QByteArray made;
+        const QByteArray t = tree("source"), into = path("into");
+        mkdir(into.constData(), 0755);
+        QCOMPARE(Changes::copy(t, into, &progress, &made), QString());
+        QCOMPARE(made, into + "/source");
+        QCOMPARE(content(into + "/source/sub/two\xff"), QByteArray("22"));
+        char link[100] = {};
+        QCOMPARE(readlink((into + "/source/to-etc").constData(), link, 99), ssize_t(4));
+        QCOMPARE(QByteArray(link), QByteArray("/etc"));
+        QCOMPARE(Changes::copy(t, into, &progress, &made), QString());
+        QCOMPARE(made, into + "/source (2)");
+        const QByteArray file = write("a.tar", "data");
+        QCOMPARE(Changes::copy(file, m_dir.path().toUtf8(), &progress, &made), QString());
+        QCOMPARE(made, path("a (2).tar"));
+        QCOMPARE(Changes::copy(t, t + "/sub", &progress, &made), QStringLiteral("inside"));
+        QCOMPARE(Changes::move(t, t, &progress, &made), QStringLiteral("inside"));
+        QCOMPARE(Changes::copy("/proc", into, &progress, &made), QStringLiteral("place"));
+        QCOMPARE(Changes::copy("/sys", into, &progress, &made), QStringLiteral("place"));
+        QCOMPARE(Changes::copy("/dev/mqueue", into, &progress, &made), QStringLiteral("place"));
+        QCOMPARE(Changes::copy("/proc/version", into, &progress, &made), QStringLiteral("place"));
+        mkfifo((t + "/pipe").constData(), 0600);
+        QCOMPARE(Changes::copy(t, into, &progress, &made), QStringLiteral("special"));
+        QVERIFY(!exists(into + "/source (3)"));
+        Changes::Progress cancelled;
+        cancelled.cancel = true;
+        QCOMPARE(Changes::copy(file, into, &cancelled, &made), QStringLiteral("cancelled"));
+        QVERIFY(!exists(into + "/a.tar"));
+        // Nothing unfinished stays.
+        const Listing left = list(into, nullptr, nullptr);
+        for (const Entry &e : left.entries)
+            QVERIFY2(!e.name.endsWith(".part"), e.name);
+        // From a system path, but not back
+        QCOMPARE(Changes::copy("/etc/hostname", into, &progress, &made), QString());
+    }
+
+    void moves()
+    {
+        qputenv("HOME", m_dir.path().toUtf8());
+        Changes::Progress progress;
+        QByteArray made;
+        const QByteArray t = tree("moved"), into = path("into2");
+        mkdir(into.constData(), 0755);
+        write("into2/moved", "in the way");
+        QCOMPARE(Changes::move(t, into, &progress, &made), QString());
+        QCOMPARE(made, into + "/moved (2)");
+        QVERIFY(!exists(t));
+        QCOMPARE(content(into + "/moved"), QByteArray("in the way"));
+        QCOMPARE(Changes::move(made, into, &progress, &made), QString());
+        QVERIFY(exists(into + "/moved (2)/one"));
+    }
+
+    // What changes while it is moved to another file system stays.
+    void movesWhileItChanges()
+    {
+        const QByteArray disk = qgetenv("TEST_LARGE_DISK");
+        if (disk.isEmpty())
+            QSKIP("no TEST_LARGE_DISK");
+        qputenv("HOME", m_dir.path().toUtf8());
+        for (int mode = 0; mode < 3; ++mode) {
+            const QByteArray folder = path("busy" + QByteArray::number(mode));
+            mkdir(folder.constData(), 0755);
+            for (int i = 0; i < 40; ++i)
+                write("busy" + QByteArray::number(mode) + "/f" + QByteArray::number(i), QByteArray(4 << 20, 'x'));
+            Changes::Progress progress;
+            std::atomic<bool> over(false);
+            std::thread other([&] {
+                while (progress.done < 20 && !over)
+                    usleep(100);
+                if (mode == 0) {
+                    const int fd = open((folder + "/f0").constData(), O_WRONLY | O_APPEND | O_CLOEXEC);
+                    QCOMPARE(::write(fd, "PRECIOUS", 8), ssize_t(8));
+                    close(fd);
+                } else if (mode == 1) {
+                    rename((folder + "/f0").constData(), (folder + "/../kept").constData());
+                    const int fd = open((folder + "/new-note").constData(), O_WRONLY | O_CREAT | O_CLOEXEC, 0644);
+                    close(fd);
+                } else {
+                    const int fd = open((folder + "/f0").constData(), O_WRONLY | O_CLOEXEC);
+                    QCOMPARE(::write(fd, "y", 1), ssize_t(1));
+                    close(fd);
+                }
+            });
+            QByteArray made;
+            const Changes::Result result = Changes::move(folder, disk, &progress, &made);
+            over = true;
+            other.join();
+            QCOMPARE(result, QStringLiteral("changed"));
+            QVERIFY(exists(folder + (mode == 1 ? "/new-note" : "/f0")));
+            QVERIFY(exists(folder + "/f39"));
+        }
+    }
+
+    // To a small file system of its own: set by what runs the tests
+    void fullDisk()
+    {
+        const QByteArray disk = qgetenv("TEST_SMALL_DISK");
+        if (disk.isEmpty())
+            QSKIP("no TEST_SMALL_DISK");
+        qputenv("HOME", m_dir.path().toUtf8());
+        Changes::Progress progress;
+        QByteArray made;
+        const QByteArray large = write("large", QByteArray(3 << 20, 'x'));
+        QCOMPARE(Changes::copy(large, disk, &progress, &made), QStringLiteral("full"));
+        QVERIFY(!exists(disk + "/large"));
+        // All of it, then nothing is left behind
+        const QByteArray folder = tree("moved2");
+        QCOMPARE(Changes::move(folder, disk, &progress, &made), QString());
+        QVERIFY(!exists(folder));
+        QCOMPARE(content(disk + "/moved2/sub/two\xff"), QByteArray("22"));
+        // Back again
+        QCOMPARE(Changes::move(disk + "/moved2", m_dir.path().toUtf8(), &progress, &made), QString());
+        QVERIFY(!exists(disk + "/moved2"));
+        // Many small ones, each of which takes a block
+        const QByteArray many = path("manysmall");
+        mkdir(many.constData(), 0755);
+        for (int i = 0; i < 400; ++i)
+            write("manysmall/" + QByteArray::number(i), "x");
+        QCOMPARE(Changes::move(many, disk, &progress, &made), QStringLiteral("full"));
+        QVERIFY(exists(many + "/399"));
+        QVERIFY(!exists(disk + "/manysmall"));
+        // A file system in a folder is left alone.
+        QCOMPARE(Changes::look(disk, &progress).problem, QStringLiteral("place"));
+    }
+
+    void actionsAskFirst()
+    {
+        qputenv("HOME", m_dir.path().toUtf8());
+        Actions actions;
+        QSignalSpy counted(&actions, &Actions::counted), finished(&actions, &Actions::finished), checked(&actions, &Actions::checked);
+        const QString file = Path::handle(write("asked", "x"));
+        QVERIFY(!actions.remove(file)); // not counted
+        actions.count(file);
+        QTRY_COMPARE(counted.size(), 1);
+        QCOMPARE(counted[0][1].toString(), QString());
+        QVERIFY(!actions.remove(Path::handle(path("mine"))));
+        QVERIFY(actions.remove(file));
+        QVERIFY(actions.busy());
+        QVERIFY(!actions.makeFolder(Path::handle(m_dir.path().toUtf8()), "two")); // one at a time
+        QTRY_COMPARE(finished.size(), 1);
+        QCOMPARE(finished[0][0].toString(), QString());
+        QVERIFY(!actions.remove(file));
+        actions.check("/etc/passwd");
+        QTRY_COMPARE(checked.size(), 1);
+        QVERIFY(!checked[0][1].toBool());
+
+        const QString other = Path::handle(write("held", "x"));
+        actions.hold(other, true);
+        QCOMPARE(actions.heldName(), QStringLiteral("held"));
+        QVERIFY(actions.put(Path::handle(path("made"))));
+        QTRY_COMPARE(finished.size(), 2);
+        QCOMPARE(finished[1][1].toString(), Path::handle(path("made/held")));
+        QCOMPARE(actions.held(), QString());
+        QCOMPARE(actions.editable(Path::handle("/a/ż.txt")), QStringLiteral("ż.txt"));
+        QCOMPARE(actions.editable(Path::handle("/a/\xff.txt")), QString());
     }
 
     // A file system that does not answer
